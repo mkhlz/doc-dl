@@ -98,6 +98,28 @@ def test_archive_flags_paywall_and_still_captures(
 
 
 @pytest.mark.browser
+def test_archive_refuses_a_bot_challenge_page(
+    fixture_server: FixtureServer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A CAPTCHA/bot-challenge page (Fastly's "Client Challenge" is a real
+    example that surfaced this) has nothing real to capture at all, unlike
+    a paywall's free teaser -- saving a screenshot of the puzzle and
+    calling it a successful archive would be actively misleading."""
+    monkeypatch.setenv("DOC_DL_STATE_DIR", str(tmp_path / "state"))
+    with pytest.raises(DocDlError) as raised:
+        PageArchiver(quiet_sink()).archive(
+            ArchiveRequest(
+                url=fixture_server.url("/site/bot-challenge.html"),
+                output=tmp_path / "output",
+                timeout_seconds=45,
+            )
+        )
+    assert raised.value.identifier == "interactive_challenge"
+
+
+@pytest.mark.browser
 def test_archive_expands_read_more_before_capturing(
     fixture_server: FixtureServer,
     tmp_path: Path,

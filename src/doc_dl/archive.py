@@ -174,7 +174,37 @@ _METADATA_JS = r"""
   const paywallSuspected =
     paywallWords.test(bodyText) || (overlayCoverage > 0.55 && bodyOverflowHidden);
 
-  return { title, byline, published, siteName, canonicalUrl, paywallSuspected };
+  // A bot/CAPTCHA challenge (Fastly's "Client Challenge", Cloudflare's
+  // "Checking your browser", a plain image-CAPTCHA prompt) leaves nothing
+  // real to capture at all, unlike a paywall's free teaser -- worth telling
+  // apart from ordinary content so the caller can refuse instead of saving
+  // a screenshot of a puzzle as if it were the requested page.
+  const challengePhrases = [
+    "client challenge",
+    "checking your browser",
+    "verify you are human",
+    "unusual traffic",
+    "enter the characters seen in the image",
+    "prove you.?re not a robot",
+    "are you a robot",
+    "attention required",
+  ];
+  const challengeWords = new RegExp(challengePhrases.join("|"));
+  const hasCaptchaWidget = !!document.querySelector(
+    "iframe[src*='captcha' i], iframe[src*='recaptcha' i], iframe[src*='hcaptcha' i], " +
+      "img[alt*='captcha' i], img[src*='captcha' i], #captcha, .captcha"
+  );
+  const botChallengeSuspected = challengeWords.test(bodyText) || hasCaptchaWidget;
+
+  return {
+    title,
+    byline,
+    published,
+    siteName,
+    canonicalUrl,
+    paywallSuspected,
+    botChallengeSuspected,
+  };
 }
 """
 
@@ -187,6 +217,7 @@ class ArticleExtraction:
     site_name: str | None
     canonical_url: str | None
     paywall_suspected: bool
+    bot_challenge_suspected: bool
 
 
 def _default_archive_filename(
@@ -398,6 +429,15 @@ class PageArchiver:
         self._wait_for_images(page, min(5_000.0, self._remaining_ms(deadline)))
 
         extraction = self._extract(page)
+        if extraction.bot_challenge_suspected:
+            # Unlike a paywall's free teaser, a bot/CAPTCHA challenge leaves
+            # nothing real on the page at all -- saving a screenshot of a
+            # puzzle and calling it a successful capture would be actively
+            # misleading, so this refuses instead.
+            raise DocDlError(
+                "interactive_challenge",
+                "This page is showing a bot-detection challenge instead of its content",
+            )
         self.sink.emit(
             "document_info",
             site=display_host(final_url),
@@ -539,6 +579,7 @@ class PageArchiver:
             site_name=data.get("siteName"),
             canonical_url=data.get("canonicalUrl"),
             paywall_suspected=bool(data.get("paywallSuspected")),
+            bot_challenge_suspected=bool(data.get("botChallengeSuspected")),
         )
 
     @staticmethod
