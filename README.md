@@ -307,6 +307,41 @@ doc-dl "https://example.com/report.pdf"                 # a real document
 doc-dl archive "https://example.com/news/some-article"   # a page, not a document
 ```
 
+### Rule of thumb by site
+
+The short version: **if the site is hosting a file, use `download`. If the
+site *is* the content, use `archive`.** A few concrete cases:
+
+| Site / kind of link | Use | Why |
+| --- | --- | --- |
+| SlideShare, Scribd | `download` | Both have a dedicated provider that pulls the real page images or file directly — no browser screenshot involved, so nothing to fool a bot check with, and the result is the actual document, not a picture of it. |
+| Google Drive, Dropbox, OneDrive share links | `download` | Same idea — these resolve straight to the file's real download endpoint. |
+| A direct link ending in `.pdf`, `.docx`, `.pptx`, etc. | `download` | It's already a file. `archive` would just screenshot whatever viewer the browser shows for it. |
+| News articles, blog posts | `archive` | There's no file to find — the page itself is what you want a record of. |
+| A site behind Cloudflare/Fastly-style bot checks (a CAPTCHA, "checking your browser") | `download` if it's a known document host (see above); otherwise expect `archive` to refuse with a clear message rather than save a screenshot of the challenge | Loading a full browser to screenshot a page is exactly the kind of behavior these checks are built to catch. A direct-file provider mostly avoids the browser step entirely. |
+| A long news homepage or "feed" page that bunches several stories together | `archive --select-range 1-3` or `--max-pages N` | There's no single "document" here either, and letting it capture the whole scroll length would sweep in unrelated stories below the one you wanted. |
+| A page that's slow to load (heavy ad-laden news sites) | `archive --wait-for "selector"` | Gives the page a specific thing to wait for instead of guessing. |
+
+If you're not sure which applies, `download` is the safer first try — it
+falls back to the same page-capture `archive` does when nothing downloadable
+turns up (unless `--original-only` is set), so you're unlikely to walk away
+with nothing either way.
+
+**Why a "stuck" spinner might actually mean it already finished:** if
+`archive` refuses a page (a bot challenge, for example), the spinner and the
+error can appear to overlap in some terminals — the spinner writes to
+standard output and the error to standard error, and depending on how the
+terminal buffers the two, the error can print before the spinner's own
+"stop" frame clears. It looks like:
+
+```text
+⠸ Resolving link  ▲ This page is showing a bot-detection challenge instead of its content
+```
+
+That is cosmetic, not a hang — the command has already exited by the time
+that line appears. If it's sitting there for more than a few seconds with no
+error at all, *that* is worth interrupting and re-checking with `--verbose`.
+
 ## Everyday downloads
 
 Save into a downloads folder and record redacted provenance metadata:
