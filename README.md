@@ -307,6 +307,42 @@ doc-dl "https://example.com/report.pdf"                 # a real document
 doc-dl archive "https://example.com/news/some-article"   # a page, not a document
 ```
 
+### Not sure? Let it choose for you
+
+`--choose` reads the link, tells you what it looks like and why, then offers
+only the routes that make sense for it, with the likeliest one marked:
+
+```powershell
+doc-dl "https://www.slideshare.net/slideshow/some-deck/123456" --choose
+```
+
+```text
+  slideshare.net
+  This looks like a document on slideshare.net, which doc-dl has a dedicated provider for.
+  The slideshare provider fetches the document itself instead of screenshotting a
+  browser, so it is both higher quality and less likely to trip a bot check.
+
+  What would you like to do?
+  1. Download the document  (recommended)
+     doc-dl URL
+  2. Download, but only the publisher's own file (never a rebuild)
+     doc-dl URL --original-only
+  3. Snapshot the page as a PDF
+     doc-dl archive URL
+  0. Cancel
+  Choice:
+```
+
+Each option shows the plain command it stands for, so it doubles as a way to
+learn the flags rather than a thing you have to keep reaching for. The read
+is based on the link alone — no network call, so the menu is instant — which
+makes it a strong hint rather than a certainty. Every route stays on the
+list whatever the link looks like; a wrong guess costs a glance, not a
+second command.
+
+`--choose` needs a real terminal and handles one URL, so it can't be
+combined with `--json`, `--quiet`, or `--batch`.
+
 ### Rule of thumb by site
 
 The short version: **if the site is hosting a file, use `download`. If the
@@ -390,6 +426,7 @@ rest of the batch.
 | `--no-resume` | Disable protected resume for interrupted HTTP transfers. |
 | `--overwrite` | Replace an existing output file. |
 | `--write-metadata` | Record a redacted provenance entry in the history log. |
+| `--choose` | Inspect the link and pick a route interactively instead of guessing the flags. |
 | `--batch FILE` | Process every URL in this file instead of one URL. |
 | `--concurrency N` | How many `--batch` URLs to run at once (default 3, max 10). |
 | `--verbose` | Show which strategies are being tried. |

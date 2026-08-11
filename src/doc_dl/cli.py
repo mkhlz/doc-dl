@@ -109,6 +109,11 @@ def _download_parser() -> DocDlArgumentParser:
         action="store_true",
         help="Record a redacted provenance entry in the history log ('doc-dl doctor' shows where)",
     )
+    parser.add_argument(
+        "--choose",
+        action="store_true",
+        help="Inspect the link and pick a route interactively instead of guessing the flags",
+    )
     parser.add_argument("--version", action="version", version=f"doc-dl {__version__}")
     _add_batch_options(parser)
     _add_output_modes(parser)
@@ -411,15 +416,34 @@ def _run_download(argv: Sequence[str]) -> int:
     if args.batch:
         if args.url or args.url_option:
             raise DocDlError("invalid_arguments", "Pass either a URL or --batch, not both")
+        if args.choose:
+            raise DocDlError(
+                "invalid_arguments",
+                "--choose handles one URL, so it cannot be combined with --batch",
+            )
         return _run_download_batch(args, sink)
-    request = DownloadRequest(
-        url=_resolve_url(args),
+    if args.choose:
+        return _run_choose(args, sink)
+    DownloadEngine(sink).download(_download_request(args, _resolve_url(args)))
+    return 0
+
+
+def _download_request(
+    args: argparse.Namespace,
+    url: str,
+    *,
+    profile: str | None = None,
+    original_only: bool | None = None,
+) -> DownloadRequest:
+    resolved_original_only = args.original_only if original_only is None else original_only
+    return DownloadRequest(
+        url=url,
         output=args.output,
         filename_template=args.filename_template,
-        original_only=args.original_only,
-        allow_render=not args.original_only,
+        original_only=resolved_original_only,
+        allow_render=not resolved_original_only,
         forced_provider=args.forced_provider,
-        profile=args.profile,
+        profile=profile or args.profile,
         browser_enabled=not args.no_browser,
         resume=not args.no_resume,
         overwrite=args.overwrite,
@@ -427,7 +451,55 @@ def _run_download(argv: Sequence[str]) -> int:
         retries=args.retries,
         write_metadata=args.write_metadata,
     )
-    DownloadEngine(sink).download(request)
+
+
+def _run_choose(args: argparse.Namespace, sink: EventSink) -> int:
+    """Inspect one link, offer the routes that fit it, run the picked one."""
+    from doc_dl.interactive import (
+        ROUTE_ARCHIVE,
+        ROUTE_ARCHIVE_LIMITED,
+        ROUTE_DOWNLOAD_ORIGINAL,
+        analyze_url,
+        choose_route,
+        prompt_count,
+        render_analysis,
+        require_interactive_terminal,
+        routes_for,
+    )
+
+    if args.json or args.quiet:
+        raise DocDlError(
+            "invalid_arguments",
+            "--choose is interactive, so it cannot be combined with --json or --quiet",
+        )
+    require_interactive_terminal()
+
+    url = _resolve_url(args)
+    analysis = analyze_url(url)
+    render_analysis(sink, analysis)
+    route = choose_route(sink, routes_for(analysis))
+    safe_print("", file=sys.stdout)
+
+    if route.key in {ROUTE_ARCHIVE, ROUTE_ARCHIVE_LIMITED}:
+        max_pages = None
+        if route.key == ROUTE_ARCHIVE_LIMITED:
+            max_pages = prompt_count(sink, "How many pages", 3)
+            safe_print("", file=sys.stdout)
+        PageArchiver(sink).archive(
+            ArchiveRequest(
+                url=url,
+                output=args.output,
+                filename_template=args.filename_template,
+                profile=args.profile,
+                timeout_seconds=parse_duration(args.timeout),
+                overwrite=args.overwrite,
+                max_pages=max_pages,
+            )
+        )
+        return 0
+
+    original_only = route.key == ROUTE_DOWNLOAD_ORIGINAL
+    DownloadEngine(sink).download(_download_request(args, url, original_only=original_only))
     return 0
 
 
@@ -441,21 +513,7 @@ def _run_download_batch(args: argparse.Namespace, sink: EventSink) -> int:
         # started") rather than queueing -- each concurrent worker needs
         # its own. Bounded by batch size, reused on the next run.
         worker_profile = f"{args.profile}-batch-{next(profile_slots)}"
-        request = DownloadRequest(
-            url=url,
-            output=args.output,
-            filename_template=args.filename_template,
-            original_only=args.original_only,
-            allow_render=not args.original_only,
-            forced_provider=args.forced_provider,
-            profile=worker_profile,
-            browser_enabled=not args.no_browser,
-            resume=not args.no_resume,
-            overwrite=args.overwrite,
-            timeout_seconds=parse_duration(args.timeout),
-            retries=args.retries,
-            write_metadata=args.write_metadata,
-        )
+        request = _download_request(args, url, profile=worker_profile)
         return DownloadEngine(per_sink).download(request).path
 
     return _run_batch(args, sink, worker)
