@@ -103,6 +103,9 @@ class DownloadEngine:
         static_candidates: list[DocumentCandidate] = []
         for landing in landing_pages:
             static_candidates.extend(
+                provider.document_candidates_from_html(landing.html, landing.url)
+            )
+            static_candidates.extend(
                 discover_document_candidates(
                     landing.html,
                     landing.url,

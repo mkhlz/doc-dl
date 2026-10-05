@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from doc_dl.models import ImagePageSet
+from doc_dl.models import DocumentCandidate, ImagePageSet
 
 
 class Provider:
@@ -48,6 +48,13 @@ class Provider:
         for the given page."""
         del html, url
         return None
+
+    def document_candidates_from_html(self, html: str, url: str) -> list[DocumentCandidate]:
+        """The document file itself, when a fetched landing page names it in a
+        way generic link discovery can't recognise (e.g. an extensionless URL
+        in a viewer's ``source`` attribute). Return an empty list if none."""
+        del html, url
+        return []
 
     def render_page_numbers(self, page: Any) -> list[int]:
         del page

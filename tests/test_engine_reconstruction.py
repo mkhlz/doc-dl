@@ -10,6 +10,7 @@ from doc_dl.events import EventSink
 from doc_dl.models import DownloadRequest, ImagePageSet
 from doc_dl.providers.base import Provider
 from doc_dl.providers.registry import ProviderRegistry
+from doc_dl.providers.selfstudys import SelfStudysProvider
 from tests.fixture_server import FixtureServer
 
 
@@ -104,3 +105,33 @@ def test_reconstruction_failure_is_surfaced_not_masked_by_fallbacks(
     # of being replaced by a later fallback's generic complaint.
     assert raised.value.identifier == "render_incomplete"
     assert "Page 2 of 5" in raised.value.message
+
+
+class _FixtureSelfStudys(SelfStudysProvider):
+    def match(self, url: str) -> int:
+        del url
+        return 100
+
+
+def test_flipbook_viewer_pdf_is_fetched_directly_and_named_after_the_page(
+    fixture_server: FixtureServer,
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The viewer's extensionless, unnamed PDF downloads as the original file,
+    without a browser, and takes the page's title rather than its URL token."""
+    monkeypatch.setenv("DOC_DL_STATE_DIR", str(tmp_path / "state"))
+    engine = DownloadEngine(quiet_sink(), registry=ProviderRegistry([_FixtureSelfStudys()]))
+
+    result = engine.download(
+        DownloadRequest(
+            url=fixture_server.url("/site/flipbook-viewer.html"),
+            output=tmp_path / "output",
+            browser_enabled=False,
+            timeout_seconds=30,
+        )
+    )
+
+    assert result.provenance.value == "original"
+    assert result.filename == "Sample Paper & Answers Set 1.pdf"
+    assert result.path.is_file()

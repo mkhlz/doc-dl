@@ -9,6 +9,7 @@ from doc_dl.providers.generic import GenericProvider
 from doc_dl.providers.googledrive import GoogleDriveProvider
 from doc_dl.providers.onedrive import OneDriveProvider
 from doc_dl.providers.scribd import ScribdProvider
+from doc_dl.providers.selfstudys import SelfStudysProvider
 from doc_dl.providers.slideshare import SlideShareProvider
 
 
@@ -19,6 +20,7 @@ class ProviderRegistry:
             or [
                 ScribdProvider(),
                 SlideShareProvider(),
+                SelfStudysProvider(),
                 GoogleDriveProvider(),
                 DropboxProvider(),
                 OneDriveProvider(),

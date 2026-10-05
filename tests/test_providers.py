@@ -10,6 +10,7 @@ from doc_dl.providers.generic import GenericProvider
 from doc_dl.providers.googledrive import GoogleDriveProvider
 from doc_dl.providers.registry import ProviderRegistry
 from doc_dl.providers.scribd import ScribdProvider, _clean_scribd_title
+from doc_dl.providers.selfstudys import SelfStudysProvider
 from doc_dl.providers.slideshare import SlideShareProvider
 
 
@@ -229,3 +230,83 @@ def test_generic_provider_does_not_rewrite_urls() -> None:
     # belongs in that site's own provider.
     url = "https://drive.google.com/file/d/abc123/view"
     assert GenericProvider().normalize(url) == url
+
+
+def _selfstudys_html(
+    *, source: str = "https://www.selfstudys.com/sitepdfs/O5eZWCayqISyxCoRQxks"
+) -> str:
+    return (
+        "<html><head>"
+        '<meta property="og:title" content="ICSE Sample Paper &amp; Key Set 1" />'
+        "<title>Ignored when og:title is present</title></head><body>"
+        f'<div class="PDFFlip" id="PDFF" source="{source}"></div>'
+        "</body></html>"
+    )
+
+
+_SELFSTUDYS_URL = (
+    "https://www.selfstudys.com/books/cisce/state-books/class-9th/maths/"
+    "mathematics-2025-set-1/1142815"
+)
+
+
+def test_selfstudys_matches_book_pages_only() -> None:
+    provider = SelfStudysProvider()
+    assert provider.match(_SELFSTUDYS_URL) == 100
+    assert provider.match("https://selfstudys.com/books/ncert-solutions/12345") == 100
+    assert provider.match("https://www.selfstudys.com/books/ncert-books-pdf") == 0
+    assert provider.match("https://www.selfstudys.com/") == 0
+    assert provider.match("https://example.com/books/x/1142815") == 0
+
+
+def test_selfstudys_extracts_the_viewer_pdf_and_page_title() -> None:
+    [candidate] = SelfStudysProvider().document_candidates_from_html(
+        _selfstudys_html(), _SELFSTUDYS_URL
+    )
+    assert candidate.url == "https://www.selfstudys.com/sitepdfs/O5eZWCayqISyxCoRQxks"
+    assert candidate.filename == "ICSE Sample Paper & Key Set 1.pdf"
+    assert candidate.confidence == 100
+    assert candidate.headers == {"Referer": _SELFSTUDYS_URL}
+
+
+def test_selfstudys_falls_back_to_the_title_tag_and_resolves_relative_sources() -> None:
+    html = (
+        '<title>  Plain Title </title><div id="PDFF" class="PDFFlip" source="/sitepdfs/abc"></div>'
+    )
+    [candidate] = SelfStudysProvider().document_candidates_from_html(html, _SELFSTUDYS_URL)
+    assert candidate.url == "https://www.selfstudys.com/sitepdfs/abc"
+    assert candidate.filename == "Plain Title.pdf"
+
+
+def test_selfstudys_finds_nothing_without_a_viewer_source() -> None:
+    provider = SelfStudysProvider()
+    assert (
+        provider.document_candidates_from_html("<html><title>x</title></html>", "https://x") == []
+    )
+    assert provider.document_candidates_from_html('<div id="PDFF"></div>', "https://x") == []
+
+
+def test_registry_selects_selfstudys_over_generic() -> None:
+    assert ProviderRegistry().select(_SELFSTUDYS_URL).name == "selfstudys"
+
+
+class _StubPage:
+    def __init__(self, result: object) -> None:
+        self.result = result
+        self.calls: list[tuple[str, object]] = []
+
+    def evaluate(self, script: str, arg: object = None) -> object:
+        self.calls.append((script, arg))
+        return self.result
+
+
+def test_selfstudys_scan_fallback_lists_every_pdf_page() -> None:
+    provider = SelfStudysProvider()
+    assert provider.supports_render
+    assert provider.render_page_numbers(_StubPage(3)) == [1, 2, 3]
+
+
+def test_selfstudys_scan_fallback_returns_the_page_canvas_selector() -> None:
+    page = _StubPage("#doc_dl_pdf_page_2")
+    assert SelfStudysProvider().load_render_page(page, 2, 5_000) == "#doc_dl_pdf_page_2"
+    assert page.calls[0][1]["pageNumber"] == 2

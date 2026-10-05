@@ -204,6 +204,15 @@ Try these in PowerShell:
   doc-dl "https://www.slideshare.net/RachelElliottRigolino/sample-oral-report-powerpoint"
   ```
 
+- **SelfStudys book or sample paper**: the page's flipbook viewer is just
+  showing a PDF, and its address is in the page itself, so the original file
+  is fetched directly (no Chromium, no screenshots, any page count) and named
+  after the page's title:
+
+  ```powershell
+  doc-dl "https://www.selfstudys.com/books/cisce/state-books/class-9th/maths/mathematics-2025-set-1/1142815"
+  ```
+
 Use this pattern to keep files in your Downloads folder instead of the
 current directory:
 
@@ -350,7 +359,7 @@ site *is* the content, use `archive`.** A few concrete cases:
 
 | Site / kind of link | Use | Why |
 | --- | --- | --- |
-| SlideShare, Scribd | `download` | Both have a dedicated provider that pulls the real page images or file directly — no browser screenshot involved, so nothing to fool a bot check with, and the result is the actual document, not a picture of it. |
+| SlideShare, Scribd, SelfStudys | `download` | Both have a dedicated provider that pulls the real page images or file directly — no browser screenshot involved, so nothing to fool a bot check with, and the result is the actual document, not a picture of it. |
 | Google Drive, Dropbox, OneDrive share links | `download` | Same idea — these resolve straight to the file's real download endpoint. |
 | A direct link ending in `.pdf`, `.docx`, `.pptx`, etc. | `download` | It's already a file. `archive` would just screenshot whatever viewer the browser shows for it. |
 | News articles, blog posts | `archive` | There's no file to find — the page itself is what you want a record of. |

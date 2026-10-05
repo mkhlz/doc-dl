@@ -48,6 +48,7 @@ def test_provider_listing_json(capsys) -> None:
         "generic",
         "scribd",
         "slideshare",
+        "selfstudys",
         "googledrive",
         "dropbox",
         "onedrive",

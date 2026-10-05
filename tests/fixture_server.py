@@ -113,6 +113,11 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 return
             self._send_bytes(200, fixture.read_bytes(), "text/html; charset=utf-8")
             return
+        if path == "/viewer-source/Ab12Cd34":
+            # Extensionless and with no Content-Disposition, like a flipbook
+            # viewer's backing file: nothing in the response names the document.
+            self._send_bytes(200, PDF_BYTES, "application/pdf")
+            return
         if path == "/browser/download/sample.pdf":
             self._send_document(
                 PDF_BYTES,
