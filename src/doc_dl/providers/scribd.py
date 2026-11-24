@@ -125,6 +125,7 @@ class ScribdProvider(Provider):
               }
 
               const started = Date.now();
+              let blankSince = null;
               while (Date.now() - started < timeoutMs) {
                 if (state && state.innerPageElem) {
                   try { state.display(); } catch (error) {}
@@ -160,7 +161,18 @@ class ScribdProvider(Provider):
                   const hasContent = (
                     hasLoadedImage || hasPopulatedSvg || hasCanvas || textLength >= 20
                   );
-                  if (imagesReady && hasContent) {
+                  // A page that stays empty (no pending images, no content)
+                  // for a grace period is a genuinely blank page, common in
+                  // books; accept it instead of failing the whole document.
+                  if (imagesReady && !hasContent) {
+                    if (blankSince === null) blankSince = Date.now();
+                  } else {
+                    blankSince = null;
+                  }
+                  const settledBlank = (
+                    blankSince !== null && Date.now() - blankSince > 8000
+                  );
+                  if (imagesReady && (hasContent || settledBlank)) {
                     // Scribd's scroll-virtualized viewer only flips a page's
                     // container out of `display: none` once its own internal
                     // scroll-position tracking considers it visible, which

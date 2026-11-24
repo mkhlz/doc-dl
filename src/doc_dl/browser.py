@@ -21,7 +21,13 @@ from doc_dl.models import (
 )
 from doc_dl.providers.base import Provider
 from doc_dl.render import PdfRenderer
-from doc_dl.runtime import configure_browsers_path, install_chromium, is_chromium_installed
+from doc_dl.runtime import (
+    configure_browsers_path,
+    install_chromium,
+    is_chromium_installed,
+    launch_headed_context,
+    launch_headless_context,
+)
 from doc_dl.verify import base_media_type, response_looks_document_like
 
 _DOWNLOAD_TEXT = re.compile(r"\b(download|export|save\s+(?:as|file|pdf)|get\s+pdf)\b", re.I)
@@ -120,10 +126,9 @@ class BrowserExtractor:
         try:
             with sync_playwright() as playwright:
                 try:
-                    context = playwright.chromium.launch_persistent_context(
+                    context = launch_headless_context(
+                        playwright,
                         user_data_dir=str(profile_path),
-                        channel="chromium",
-                        headless=True,
                         accept_downloads=True,
                         viewport={"width": 1440, "height": 1000},
                         locale="en-US",
@@ -268,9 +273,9 @@ class BrowserExtractor:
         profile_path.mkdir(parents=True, exist_ok=True)
         try:
             with sync_playwright() as playwright:
-                context = playwright.chromium.launch_persistent_context(
+                context = launch_headed_context(
+                    playwright,
                     user_data_dir=str(profile_path),
-                    channel="chromium",
                     headless=False,
                     accept_downloads=False,
                     viewport={"width": 1280, "height": 900},

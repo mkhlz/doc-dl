@@ -28,7 +28,12 @@ from doc_dl.render import (
     write_image_page_pdf,
     write_merged_pdf,
 )
-from doc_dl.runtime import configure_browsers_path, install_chromium, is_chromium_installed
+from doc_dl.runtime import (
+    configure_browsers_path,
+    install_chromium,
+    is_chromium_installed,
+    launch_headless_context,
+)
 from doc_dl.urls import display_host, validate_url
 from doc_dl.verify import verify_document
 
@@ -328,10 +333,9 @@ class PageArchiver:
         try:
             with sync_playwright() as playwright:
                 try:
-                    context = playwright.chromium.launch_persistent_context(
+                    context = launch_headless_context(
+                        playwright,
                         user_data_dir=str(profile_path),
-                        channel="chromium",
-                        headless=True,
                         viewport={"width": 1280, "height": 1400},
                         locale="en-US",
                     )

@@ -38,7 +38,7 @@ def temporary_pdf_path() -> Path:
     return path
 
 
-def write_image_page_pdf(image_bytes: bytes, output: Path) -> None:
+def write_image_page_pdf(image_bytes: bytes, output: Path, *, allow_blank: bool = False) -> None:
     """Encode one page image (screenshot or directly-fetched) as a
     single-page PDF, rejecting anything too small or visually blank."""
     try:
@@ -58,7 +58,12 @@ def write_image_page_pdf(image_bytes: bytes, output: Path) -> None:
             nonwhite_ratio = sum(histogram[:245]) / pixel_count
             brightness_stddev = float(ImageStat.Stat(gray).stddev[0])
             brightness_mean = float(ImageStat.Stat(gray).mean[0])
-            if nonwhite_ratio < 0.001 and brightness_stddev < 0.5 and brightness_mean > 245:
+            if (
+                not allow_blank
+                and nonwhite_ratio < 0.001
+                and brightness_stddev < 0.5
+                and brightness_mean > 245
+            ):
                 raise DocDlError(
                     "render_incomplete",
                     "A captured viewer page is visually blank",
@@ -178,7 +183,19 @@ class PdfRenderer:
                     total=len(page_numbers),
                     unit="pages",
                 )
-                selector = provider.load_render_page(page, page_number, timeout_ms)
+                # Viewer pages occasionally stall (lazy loader never fires, an
+                # image request drops). Release and re-request the page a few
+                # times before giving up on a document hundreds of pages long.
+                selector = None
+                for load_attempt in range(3):
+                    try:
+                        selector = provider.load_render_page(page, page_number, timeout_ms)
+                        break
+                    except DocDlError as exc:
+                        if load_attempt == 2 or exc.identifier != "render_incomplete":
+                            raise
+                        provider.release_render_page(page, page_number)
+                        page.wait_for_timeout(1500)
                 if not selector:
                     raise DocDlError(
                         "render_incomplete",
@@ -193,12 +210,25 @@ class PdfRenderer:
                 )
                 page_file = spool_path / f"page-{index:06d}.pdf"
                 try:
-                    self._capture_element_pdf(
-                        page,
-                        page.locator(selector).first,
-                        page_file,
-                        timeout_ms,
-                    )
+                    # A blank capture is either a page that had not painted yet
+                    # or a genuinely blank page (book separators). Re-capture a
+                    # couple of times, then keep it as-is rather than aborting
+                    # a whole document over one empty page.
+                    for attempt in range(3):
+                        last = attempt == 2
+                        try:
+                            self._capture_element_pdf(
+                                page,
+                                page.locator(selector).first,
+                                page_file,
+                                timeout_ms,
+                                allow_blank=last,
+                            )
+                            break
+                        except DocDlError as exc:
+                            if last or "visually blank" not in exc.message:
+                                raise
+                            page.wait_for_timeout(1500)
                     append_single_page(writer, page_file, page_number)
                     self.sink.emit(
                         "download_progress",
@@ -252,6 +282,8 @@ class PdfRenderer:
         target: Any,
         output: Path,
         timeout_ms: float,
+        *,
+        allow_blank: bool = False,
     ) -> None:
         target.wait_for(state="attached", timeout=timeout_ms)
         page.emulate_media(media="screen")
@@ -289,7 +321,7 @@ class PdfRenderer:
         finally:
             if original_viewport is not None and self._viewport_size(page) != original_viewport:
                 page.set_viewport_size(original_viewport)
-        write_image_page_pdf(png, output)
+        write_image_page_pdf(png, output, allow_blank=allow_blank)
 
     @staticmethod
     def _viewport_size(page: Any) -> dict[str, int] | None:
