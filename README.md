@@ -4,7 +4,7 @@
 
 [![Release version](https://img.shields.io/github/v/release/mkhlz/doc-dl?color=brightgreen&label=Latest&style=for-the-badge)](#installation "Installation")
 [![Python Version](https://img.shields.io/badge/python-%3E%3D3.11-blue.svg?style=for-the-badge&logo=python&logoColor=white)](https://github.com/mkhlz/doc-dl/blob/master/pyproject.toml "Python Version")
-[![Providers](https://img.shields.io/badge/providers-6-9cf.svg?style=for-the-badge)](#provider-support "Provider support")
+[![Providers](https://img.shields.io/badge/providers-7-9cf.svg?style=for-the-badge)](#provider-support "Provider support")
 [![License: Non-Commercial](https://img.shields.io/badge/license-Non--Commercial-orange.svg?style=for-the-badge)](LICENSE "License")
 [![Commits](https://img.shields.io/github/commit-activity/m/mkhlz/doc-dl?label=commits&style=for-the-badge)](https://github.com/mkhlz/doc-dl/commits "Commit History")
 
@@ -40,7 +40,6 @@ verified file or get a clear reason why that was not possible.
     * [Provider support](#provider-support)
 * [DEVELOPMENT](#development-checks)
     * [Building portable releases](#building-portable-releases)
-    * [Field notes: issues and fixes](docs/ISSUES.md)
 
 ## What it can do
 
@@ -261,7 +260,7 @@ the final GitHub Release shows the public filenames in the tables above.
 Python users can keep using the smaller wheel:
 
 ```powershell
-python -m pip install .\dist\doc_dl-0.1.9-py3-none-any.whl
+python -m pip install .\dist\doc_dl-0.4.0-py3-none-any.whl
 doc-dl doctor
 ```
 
@@ -344,7 +343,7 @@ doc-dl "https://www.slideshare.net/slideshow/some-deck/123456" --choose
 
 Each option shows the plain command it stands for, so it doubles as a way to
 learn the flags rather than a thing you have to keep reaching for. The read
-is based on the link alone — no network call, so the menu is instant — which
+is based on the link alone (no network call, so the menu is instant), which
 makes it a strong hint rather than a certainty. Every route stays on the
 list whatever the link looks like; a wrong guess costs a glance, not a
 second command.
@@ -359,22 +358,22 @@ site *is* the content, use `archive`.** A few concrete cases:
 
 | Site / kind of link | Use | Why |
 | --- | --- | --- |
-| SlideShare, Scribd, SelfStudys | `download` | Both have a dedicated provider that pulls the real page images or file directly — no browser screenshot involved, so nothing to fool a bot check with, and the result is the actual document, not a picture of it. |
-| Google Drive, Dropbox, OneDrive share links | `download` | Same idea — these resolve straight to the file's real download endpoint. |
+| SlideShare, Scribd, SelfStudys | `download` | Each has a dedicated provider that pulls the real page images or file directly - no browser screenshot involved, so nothing to fool a bot check with, and the result is the actual document, not a picture of it. |
+| Google Drive, Dropbox, OneDrive share links | `download` | Same idea: these resolve straight to the file's real download endpoint. |
 | A direct link ending in `.pdf`, `.docx`, `.pptx`, etc. | `download` | It's already a file. `archive` would just screenshot whatever viewer the browser shows for it. |
-| News articles, blog posts | `archive` | There's no file to find — the page itself is what you want a record of. |
+| News articles, blog posts | `archive` | There's no file to find: the page itself is what you want a record of. |
 | A site behind Cloudflare/Fastly-style bot checks (a CAPTCHA, "checking your browser") | `download` if it's a known document host (see above); otherwise expect `archive` to refuse with a clear message rather than save a screenshot of the challenge | Loading a full browser to screenshot a page is exactly the kind of behavior these checks are built to catch. A direct-file provider mostly avoids the browser step entirely. |
 | A long news homepage or "feed" page that bunches several stories together | `archive --select-range 1-3` or `--max-pages N` | There's no single "document" here either, and letting it capture the whole scroll length would sweep in unrelated stories below the one you wanted. |
 | A page that's slow to load (heavy ad-laden news sites) | `archive --wait-for "selector"` | Gives the page a specific thing to wait for instead of guessing. |
 
-If you're not sure which applies, `download` is the safer first try — it
+If you're not sure which applies, `download` is the safer first try: it
 falls back to the same page-capture `archive` does when nothing downloadable
 turns up (unless `--original-only` is set), so you're unlikely to walk away
 with nothing either way.
 
 **Why a "stuck" spinner might actually mean it already finished:** if
 `archive` refuses a page (a bot challenge, for example), the spinner and the
-error can appear to overlap in some terminals — the spinner writes to
+error can appear to overlap in some terminals: the spinner writes to
 standard output and the error to standard error, and depending on how the
 terminal buffers the two, the error can print before the spinner's own
 "stop" frame clears. It looks like:
@@ -383,7 +382,7 @@ terminal buffers the two, the error can print before the spinner's own
 ⠸ Resolving link  ▲ This page is showing a bot-detection challenge instead of its content
 ```
 
-That is cosmetic, not a hang — the command has already exited by the time
+That is cosmetic, not a hang - the command has already exited by the time
 that line appears. If it's sitting there for more than a few seconds with no
 error at all, *that* is worth interrupting and re-checking with `--verbose`.
 
@@ -415,8 +414,8 @@ doc-dl --batch urls.txt --concurrency 4 --output .\downloads
 ```
 
 `urls.txt` is one URL per line (blank lines and `#` comments are skipped).
-Each URL goes through the exact same pipeline as a single `doc-dl URL` run —
-same retries, same reconstruction — just several running concurrently. One
+Each URL goes through the exact same pipeline as a single `doc-dl URL` run
+(same retries, same reconstruction), just several running concurrently. One
 line prints per result as it completes, in whichever order that happens to
 be, followed by a `succeeded / failed` count; a failed URL doesn't stop the
 rest of the batch.
@@ -447,7 +446,7 @@ rest of the batch.
 `doc-dl archive` snapshots a page as a PDF instead of looking for a
 downloadable file. It expands any "Read more" / "Continue reading" toggle
 and dismisses cookie banners first, then takes one continuous full-page
-screenshot — the same idea as a scrolling-capture tool — and slices that
+screenshot (the same idea as a scrolling-capture tool) and slices that
 into normal PDF pages in Python, rather than scrolling and re-screenshotting
 step by step (which could crop or duplicate content at page boundaries if
 anything shifted between shots). No attempt is made to isolate or re-style
@@ -458,9 +457,9 @@ site to do reliably:
 doc-dl archive "https://example.com/news/some-article"
 ```
 
-A provenance entry is recorded by default (opt out with `--no-metadata`) —
+A provenance entry is recorded by default (opt out with `--no-metadata`) with
 title, byline, publish date, site name, and whether paywall indicators were
-detected — but never as a file next to the PDF. Pasting a link and getting
+detected, but never as a file next to the PDF. Pasting a link and getting
 a document back should mean exactly that: the download folder holds just
 the file. Everything else goes into a single history log instead (run
 `doc-dl doctor` to see where):
@@ -477,12 +476,12 @@ the file. Everything else goes into a single history log instead (run
 ```
 
 A page flagged `paywall_suspected: true` still captures whatever is visible
-(usually just the free teaser above the paywall) — the flag is a signal to
+(usually just the free teaser above the paywall); the flag is a signal to
 check the result, not a guarantee the capture is incomplete.
 
-The default filename is the title, site name, and capture date —
-`Harbor City Approves New Transit Line - The Harbor Gazette - 2026-08-01.pdf`
-— so a folder of archived pages sorts sensibly and generic titles from
+The default filename combines the title, site name, and capture date
+(`Harbor City Approves New Transit Line - The Harbor Gazette - 2026-08-01.pdf`)
+so a folder of archived pages sorts sensibly and generic titles from
 different sites ("Live Updates", "Home") don't collide. A `--filename`
 template still gets the plain article title as `{title}`.
 
@@ -496,7 +495,7 @@ doc-dl archive "https://example.com/news/some-article" --max-pages 3
 doc-dl archive "https://example.com/news/some-article" --select-range 2-4
 ```
 
-Some sites need more time than the built-in settle heuristics guess —
+Some sites need more time than the built-in settle heuristics guess:
 `--wait-for` waits for a CSS selector to appear before capturing starts:
 
 ```powershell
@@ -520,7 +519,7 @@ Archiving supports the same `--batch` / `--concurrency` options as
 ## Extracting a page range from a PDF
 
 `doc-dl extract-pages` copies a page range out of a local PDF into a new
-file — grabbing one chapter out of a long book without re-uploading the
+file, such as grabbing one chapter out of a long book without re-uploading the
 whole thing:
 
 ```powershell
@@ -558,8 +557,8 @@ The tool rejects empty files, HTML masquerading as a document, corrupt PDFs,
 invalid Office containers, and visibly blank reconstructed pages. A partial or
 unverified result is not promoted to the final output path.
 
-If nothing downloadable turns up at all — a news article or blog post with no
-attached file, for example — `download` falls back to snapshotting the page
+If nothing downloadable turns up at all (a news article or blog post with no
+attached file, for example), `download` falls back to snapshotting the page
 itself, the same way `doc-dl archive` would, rather than failing outright.
 This is reported as `captured` provenance so it's never confused with the
 real document. Pass `--original-only` to disable this and get a hard failure
@@ -627,11 +626,6 @@ defeat the purpose of choosing the full build.
 .\.venv\Scripts\python.exe -m pip wheel --no-deps . --wheel-dir dist
 ```
 
-[docs/ISSUES.md](docs/ISSUES.md) records real failures hit against live sites,
-their root causes, and how each was fixed. Worth reading before debugging a
-similar report: several of those symptoms turned out to be something other than
-what the error message said.
-
 ## Building portable releases
 
 The release workflow lives in `.github/workflows/release.yml` and follows the
@@ -679,6 +673,9 @@ variants for every platform in the same run.
   activation, lazy page loading, and complete-page PDF reconstruction.
 - `slideshare`: presentation slide URLs parsed directly from the page, no
   browser required; every slide is fetched and merged into one PDF.
+- `selfstudys`: book and sample-paper PDF URLs extracted directly from the
+  embedded viewer page with title-based naming and a `pdf.js` render fallback
+  if direct download is refused.
 - `googledrive`: shared file links resolved to Drive's own download endpoint,
   preserving the resource key that older shared links require.
 - `dropbox`: share links resolved to the file itself rather than the preview
