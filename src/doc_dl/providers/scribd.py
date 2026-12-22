@@ -7,12 +7,15 @@ from typing import Any
 from doc_dl.errors import DocDlError
 from doc_dl.providers.base import Provider
 
+# Scribd serves localized copies of the same documents on language
+# subdomains such as es.scribd.com or pt.scribd.com.
+_SCRIBD_HOST = r"^https?://(?:(?:www|[a-z]{2}(?:-[a-z]{2})?)\.)?scribd\.com"
 _SCRIBD_DOCUMENT = re.compile(
-    r"^https?://(?:www\.)?scribd\.com/(?:document|doc|presentation)/(\d+)(?:/[^?#]*)?",
+    _SCRIBD_HOST + r"/(?:document|doc|presentation)/(\d+)(?:/[^?#]*)?",
     flags=re.IGNORECASE,
 )
 _SCRIBD_EMBED = re.compile(
-    r"^https?://(?:www\.)?scribd\.com/embeds/(\d+)/content",
+    _SCRIBD_HOST + r"/embeds/(\d+)/content",
     flags=re.IGNORECASE,
 )
 _TITLE_TAG = re.compile(r"<title>([^<]*)</title>", re.IGNORECASE)
