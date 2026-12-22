@@ -260,7 +260,7 @@ the final GitHub Release shows the public filenames in the tables above.
 Python users can keep using the smaller wheel:
 
 ```powershell
-python -m pip install .\dist\doc_dl-0.4.0-py3-none-any.whl
+python -m pip install .\dist\doc_dl-0.5.0-py3-none-any.whl
 doc-dl doctor
 ```
 
